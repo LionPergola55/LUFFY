@@ -1,0 +1,38 @@
+name: Sync TODO README
+
+on:
+  workflow_dispatch:
+
+jobs:
+  sync-todo-readme:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout temporary branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - name: Fetch main branch
+        run: git fetch origin main:refs/remotes/origin/main --force
+
+      - name: Scan Python files and update README
+        run: python scripts/update_todo_readme.py
+
+      - name: Commit README update to dev
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md
+          if git diff --cached --quiet; then
+            echo "No README changes were produced."
+            exit 0
+          fi
+          git commit -m "docs: sync README TODO list with dev implementation"
+          git push origin HEAD:dev
+
+      - name: Delete temporary automation branch
+        if: always()
+        run: git push origin --delete "${{ github.ref_name }}" || true
